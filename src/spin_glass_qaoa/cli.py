@@ -328,6 +328,39 @@ def main(argv: list[str] | None = None) -> int:
     analysis.add_argument("--representative-optimiser", choices=tuple(METHODS), default="cobyla")
     analysis.add_argument("--energy-per-spin-threshold", type=float, default=-0.5)
 
+    depth_analysis = commands.add_parser(
+        "analyse-depth", help="consolidate fixed-budget energies and time objective evaluations"
+    )
+    depth_analysis.add_argument("investigation", type=Path)
+    depth_analysis.add_argument("--output-dir", type=Path, required=True)
+    depth_analysis.add_argument("--timing-repetitions", type=int, default=5)
+
+    low_energy = commands.add_parser(
+        "analyse-low-energy", help="compare uniform and optimised low-energy sampling"
+    )
+    low_energy.add_argument("investigation", type=Path)
+    low_energy.add_argument("original_analysis", type=Path)
+    low_energy.add_argument("--output-dir", type=Path, required=True)
+    low_energy.add_argument("--shots", type=int, nargs="+")
+    low_energy.add_argument("--repetitions", type=int, default=100)
+    low_energy.add_argument("--measurement-seed", type=int, default=44)
+    low_energy.add_argument("--energy-per-spin-threshold", type=float, default=-0.5)
+    low_energy.add_argument("--extended-study", type=Path, help="include matched higher depths")
+    low_energy.add_argument("--reuse-sampling", type=Path, help="reuse compatible low-shot trials")
+
+    budgets = commands.add_parser("analyse-budgets", help="compare longer runs with saved prefixes")
+    budgets.add_argument("original", type=Path)
+    budgets.add_argument("extended", type=Path)
+    budgets.add_argument("--output-dir", type=Path, required=True)
+    budgets.add_argument("--budgets", type=int, nargs="+", default=[100, 200, 300, 500, 1000])
+
+    layerwise = commands.add_parser("layerwise", help="compare saved random and layerwise starts")
+    layerwise.add_argument("investigation", type=Path)
+    layerwise.add_argument("--output-dir", type=Path, required=True)
+    layerwise.add_argument("--instance-seeds", type=int, nargs="+", required=True)
+    layerwise.add_argument("--depths", type=int, nargs="+", default=[3, 4])
+    layerwise.add_argument("--energy-per-spin-threshold", type=float, default=-0.5)
+
     timing = commands.add_parser("benchmark", help="time ideal objective evaluations")
     timing.add_argument("--spins", type=int, nargs="+", required=True)
     timing.add_argument("--depths", type=int, nargs="+", required=True)
@@ -363,11 +396,45 @@ def main(argv: list[str] | None = None) -> int:
                 representative_method=args.representative_optimiser,
                 energy_per_spin_threshold=args.energy_per_spin_threshold,
             )
+        if args.command == "analyse-depth":
+            from .depth_results import analyse_depths
+
+            return analyse_depths(
+                args.investigation, args.output_dir, timing_repetitions=args.timing_repetitions
+            )
+        if args.command == "analyse-low-energy":
+            from .low_energy import DEFAULT_SHOTS, analyse_low_energy
+
+            return analyse_low_energy(
+                args.investigation,
+                args.original_analysis,
+                args.output_dir,
+                shots=args.shots or list(DEFAULT_SHOTS),
+                repetitions=args.repetitions,
+                measurement_seed=args.measurement_seed,
+                threshold_per_spin=args.energy_per_spin_threshold,
+                extended=args.extended_study,
+                prior_sampling=args.reuse_sampling,
+            )
         if args.command == "benchmark":
             from .investigation import benchmark
 
             return benchmark(
                 args.spins, args.depths, seed=args.instance_seed, repeats=args.repetitions
+            )
+        if args.command == "analyse-budgets":
+            from .budgets import analyse_budgets
+
+            return analyse_budgets(args.original, args.extended, args.output_dir, args.budgets)
+        if args.command == "layerwise":
+            from .layerwise import run_layerwise
+
+            return run_layerwise(
+                args.investigation,
+                args.output_dir,
+                seeds=args.instance_seeds,
+                depths=args.depths,
+                threshold_per_spin=args.energy_per_spin_threshold,
             )
         if args.command == "run" and args.interactive:
             _prompt_for_run(args)

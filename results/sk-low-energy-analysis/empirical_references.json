@@ -1,0 +1,182 @@
+{
+  "0": {
+    "energy": -6.802582203104548,
+    "depth": 1,
+    "optimiser": "COBYLA",
+    "shots": 100,
+    "trial": 2,
+    "sampling_seed": 3874819841207081398,
+    "bitstrings": "010000000010 101111111101"
+  },
+  "1": {
+    "energy": -6.035707304417401,
+    "depth": 1,
+    "optimiser": "COBYLA",
+    "shots": 100,
+    "trial": 2,
+    "sampling_seed": 10004553683273267709,
+    "bitstrings": "110000100111"
+  },
+  "2": {
+    "energy": -8.43166518550054,
+    "depth": 1,
+    "optimiser": "COBYLA",
+    "shots": 100,
+    "trial": 1,
+    "sampling_seed": 8523504992863479175,
+    "bitstrings": "000110011100 111001100011"
+  },
+  "3": {
+    "energy": -9.161966437313527,
+    "depth": 1,
+    "optimiser": "COBYLA",
+    "shots": 100,
+    "trial": 1,
+    "sampling_seed": 12649385157045150132,
+    "bitstrings": "011001000011 100110111100"
+  },
+  "4": {
+    "energy": -7.528653334964209,
+    "depth": 1,
+    "optimiser": "COBYLA",
+    "shots": 100,
+    "trial": 1,
+    "sampling_seed": 15603336912860473778,
+    "bitstrings": "000001010111 111110101000"
+  },
+  "5": {
+    "energy": -6.959054253883463,
+    "depth": 1,
+    "optimiser": "COBYLA",
+    "shots": 100,
+    "trial": 1,
+    "sampling_seed": 15506826631577706995,
+    "bitstrings": "000001001100 111110110011"
+  },
+  "6": {
+    "energy": -6.469189833356138,
+    "depth": 1,
+    "optimiser": "COBYLA",
+    "shots": 100,
+    "trial": 1,
+    "sampling_seed": 17789594685152024638,
+    "bitstrings": "110000000100"
+  },
+  "7": {
+    "energy": -5.9763934764028415,
+    "depth": 1,
+    "optimiser": "COBYLA",
+    "shots": 100,
+    "trial": 1,
+    "sampling_seed": 17271037801556724997,
+    "bitstrings": "110110111001"
+  },
+  "8": {
+    "energy": -6.8134837357296565,
+    "depth": 1,
+    "optimiser": "COBYLA",
+    "shots": 100,
+    "trial": 1,
+    "sampling_seed": 15839037723368885726,
+    "bitstrings": "010001100001 101110011110"
+  },
+  "9": {
+    "energy": -9.664767533809187,
+    "depth": 1,
+    "optimiser": "COBYLA",
+    "shots": 100,
+    "trial": 1,
+    "sampling_seed": 5553077151037983534,
+    "bitstrings": "000111110111 111000001000"
+  },
+  "10": {
+    "energy": -6.1889846625163125,
+    "depth": 1,
+    "optimiser": "COBYLA",
+    "shots": 100,
+    "trial": 1,
+    "sampling_seed": 9171735064280857347,
+    "bitstrings": "011011110011 100100001100"
+  },
+  "11": {
+    "energy": -6.581305200297484,
+    "depth": 1,
+    "optimiser": "COBYLA",
+    "shots": 100,
+    "trial": 2,
+    "sampling_seed": 10582959322112790245,
+    "bitstrings": "011111011010"
+  },
+  "12": {
+    "energy": -8.986898615601358,
+    "depth": 1,
+    "optimiser": "COBYLA",
+    "shots": 100,
+    "trial": 1,
+    "sampling_seed": 9541379669153170239,
+    "bitstrings": "010000101101 101111010010"
+  },
+  "13": {
+    "energy": -7.242356358766011,
+    "depth": 1,
+    "optimiser": "COBYLA",
+    "shots": 100,
+    "trial": 1,
+    "sampling_seed": 9508718481814801885,
+    "bitstrings": "000100000000 111011111111"
+  },
+  "14": {
+    "energy": -7.863534115828855,
+    "depth": 1,
+    "optimiser": "COBYLA",
+    "shots": 100,
+    "trial": 1,
+    "sampling_seed": 13337657675268830206,
+    "bitstrings": "011000101100 100111010011"
+  },
+  "15": {
+    "energy": -7.297736904110963,
+    "depth": 1,
+    "optimiser": "COBYLA",
+    "shots": 100,
+    "trial": 1,
+    "sampling_seed": 16507702028553862538,
+    "bitstrings": "001001110110 110110001001"
+  },
+  "16": {
+    "energy": -7.707836087226976,
+    "depth": 1,
+    "optimiser": "COBYLA",
+    "shots": 100,
+    "trial": 1,
+    "sampling_seed": 4379676382952594780,
+    "bitstrings": "011100000100 100011111011"
+  },
+  "17": {
+    "energy": -6.279315179309138,
+    "depth": 1,
+    "optimiser": "COBYLA",
+    "shots": 100,
+    "trial": 2,
+    "sampling_seed": 15769583164122172597,
+    "bitstrings": "111000110010"
+  },
+  "18": {
+    "energy": -6.620836043054946,
+    "depth": 1,
+    "optimiser": "COBYLA",
+    "shots": 100,
+    "trial": 1,
+    "sampling_seed": 5897781208388920334,
+    "bitstrings": "001110010000"
+  },
+  "19": {
+    "energy": -7.208196326069409,
+    "depth": 1,
+    "optimiser": "COBYLA",
+    "shots": 100,
+    "trial": 1,
+    "sampling_seed": 5253746291103130367,
+    "bitstrings": "100001011110"
+  }
+}

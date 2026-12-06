@@ -10,6 +10,7 @@ from time import perf_counter
 from .backends import MAX_SIMULATION_SPINS, IdealSimulator
 from .experiment import optimise_circuit, software_versions
 from .instances import sherrington_kirkpatrick
+from .ising import IsingModel
 from .optimizers import METHODS, OptimiserSettings, random_starts
 from .qaoa import QAOACircuit
 
@@ -31,6 +32,37 @@ def read_json(path: Path):
 
 def case_name(seed: int, depth: int, method: str) -> str:
     return f"seed-{seed}-p{depth}-{method}.json"
+
+
+def load_investigation(root: Path):
+    """Read the complete matched case grid and check its saved Hamiltonians."""
+    manifest = read_json(root / "manifest.json")
+    if manifest.get("schema") != 1 or manifest.get("model") != "SK":
+        raise ValueError("the directory must contain a supported SK investigation manifest")
+    seeds, depths, methods = [manifest[key] for key in ("instance_seeds", "depths", "methods")]
+    depths = sorted(depths)
+    instances = {
+        row["seed"]: IsingModel.from_dict(row) for row in read_json(root / "instances.json")
+    }
+    records = {}
+    for seed in seeds:
+        for depth in depths:
+            for method in methods:
+                key = (seed, depth, method)
+                path = root / "runs" / case_name(*key)
+                if not path.is_file():
+                    raise ValueError(
+                        f"finish the matched investigation before analysis; missing {path.name}"
+                    )
+                record = read_json(path)
+                if (
+                    record["instance"] != instances[seed].to_dict()
+                    or record["depth"] != depth
+                    or record["optimiser"] != METHODS[method]
+                ):
+                    raise ValueError(f"saved case does not match the manifest: {path.name}")
+                records[key] = record
+    return manifest, seeds, depths, methods, instances, records
 
 
 def _compatible(record: dict, simulator: IdealSimulator, settings: OptimiserSettings) -> bool:

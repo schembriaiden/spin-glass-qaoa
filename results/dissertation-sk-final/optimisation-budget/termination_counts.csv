@@ -1,0 +1,7 @@
+depth,optimiser,reached_cap,optimiser_success,optimiser_status,termination,starts
+3,COBYLA,True,False,3,Return from COBYLA because the objective function has been evaluated MAXFUN times.,64
+3,COBYLA,False,True,0,Return from COBYLA because the trust region radius reaches its lower bound.,16
+3,Nelder-Mead,True,False,1,Maximum number of function evaluations has been exceeded.,45
+3,Nelder-Mead,False,True,0,Optimization terminated successfully.,35
+3,Powell,True,False,1,Maximum number of function evaluations has been exceeded.,33
+3,Powell,False,True,0,Optimization terminated successfully.,47

@@ -1,0 +1,41 @@
+{
+  "investigation": "/home/aiden/repos/physics_course/Dissertation/code/results/dissertation-sk-full-study",
+  "extended_study": "/home/aiden/repos/physics_course/Dissertation/code/results/sk-higher-depth-full",
+  "prior_sampling": "/home/aiden/repos/physics_course/Dissertation/code/results/sk-low-energy-analysis",
+  "original_sampling": "/home/aiden/repos/physics_course/Dissertation/code/results/dissertation-sk-full-study-analysis/sampling_trials.csv",
+  "original_sampling_sha256": "dc9fd0486621a12881e8769f04097a16a10f756f1b27a2b3d6013b13cdc8c48f",
+  "software_versions": {
+    "python": "3.14.10",
+    "qiskit": "2.5.2",
+    "numpy": "2.5.4",
+    "scipy": "1.18.1",
+    "matplotlib": "3.11.2"
+  },
+  "shot_counts": [
+    1,
+    5,
+    10,
+    20,
+    50,
+    100,
+    500,
+    1000,
+    4096
+  ],
+  "repetitions_for_new_trials": 100,
+  "measurement_seed": 44,
+  "archive_repetitions": 30,
+  "archive_shot_counts": [
+    100,
+    500,
+    1000,
+    4096
+  ],
+  "threshold_per_spin": -0.5,
+  "energy_tolerance": 1e-10,
+  "bootstrap": {
+    "seed": 2026,
+    "replicates": 2000,
+    "resampling_unit": "SK instance"
+  }
+}

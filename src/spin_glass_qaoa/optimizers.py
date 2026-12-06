@@ -13,7 +13,7 @@ from scipy.optimize import minimize
 from .backends import IdealSimulator
 from .qaoa import analytical_depth_one_angles
 
-type Initialisation = Literal["random", "analytic"]
+type Initialisation = Literal["random", "analytic", "provided"]
 type ProgressUpdate = Callable[[int, bool], None]
 
 METHODS = {"cobyla": "COBYLA", "nelder-mead": "Nelder-Mead", "powell": "Powell"}
@@ -191,19 +191,28 @@ def optimise(
     """Run all independent starts, plus any explicitly supplied points.
 
     Analytic initialisation replaces the last random start with a depth-one
-    optimum padded with zero angles. Explicit points are additional starts.
+    optimum padded with zero angles. Explicit points are additional starts
+    unless provided-only initialisation is selected.
     The fixed p=0 circuit is evaluated once.
     Progress receives the current start's evaluation count and whether it has finished.
     """
     depth = simulator.ansatz.depth
-    if initialisation not in ("random", "analytic"):
-        raise ValueError("initialisation must be random or analytic")
+    if initialisation not in ("random", "analytic", "provided"):
+        raise ValueError("initialisation must be random, analytic or provided")
     provided = []
     for point in initial_points:
         values = np.asarray(point, dtype=np.float64)
         if values.shape != (2 * depth,) or not np.all(np.isfinite(values)):
             raise ValueError(f"each supplied initial point must contain {2 * depth} finite angles")
         provided.append(tuple(map(float, values)))
+    if initialisation == "provided":
+        if depth == 0 or len(provided) != settings.starts:
+            raise ValueError(
+                "provided-only initialisation requires one point per positive-depth start"
+            )
+        return tuple(
+            _run_start(simulator, settings, point, "provided", None, progress) for point in provided
+        )
     if depth == 0:
         return (_run_start(simulator, settings, (), "fixed", None, progress),)
 

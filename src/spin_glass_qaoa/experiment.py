@@ -1,8 +1,11 @@
 """Run QAOA and report its expected energy and optional ideal measurements."""
 
+from collections.abc import Iterable
 from dataclasses import asdict
 from importlib.metadata import version
 from platform import python_version
+
+from numpy.typing import ArrayLike
 
 from .backends import IdealSimulator, sample_counts
 from .ising import IsingModel
@@ -57,12 +60,19 @@ def optimise_circuit(
     measurement_seed: int = 43,
     include_history: bool = True,
     initialisation: Initialisation = "random",
+    initial_points: Iterable[ArrayLike] = (),
     progress: ProgressUpdate | None = None,
 ) -> dict:
     """Optimise angles while reusing the constructed circuit and observable."""
     ansatz = simulator.ansatz
     model = ansatz.model
-    starts = optimise(simulator, settings, initialisation=initialisation, progress=progress)
+    starts = optimise(
+        simulator,
+        settings,
+        initialisation=initialisation,
+        initial_points=initial_points,
+        progress=progress,
+    )
     best = best_run(starts)
 
     start_records = []

@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "model": "SK",
+  "spins": 12,
+  "instance_seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19
+  ],
+  "depths": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "methods": [
+    "cobyla",
+    "nelder-mead",
+    "powell"
+  ],
+  "initialisation": "random",
+  "optimiser_settings": {
+    "seed": 42,
+    "starts": 4,
+    "max_evaluations": 300,
+    "tolerance": 1e-07,
+    "gamma_range": [
+      -3.141592653589793,
+      3.141592653589793
+    ],
+    "beta_range": [
+      -1.5707963267948966,
+      1.5707963267948966
+    ],
+    "method": "cobyla"
+  },
+  "evaluation": "ideal CPU statevector expectation",
+  "objective_protocol": "sk-statevector-scipy-v1",
+  "software_versions": {
+    "python": "3.14.10",
+    "qiskit": "2.5.2",
+    "numpy": "2.5.4",
+    "scipy": "1.18.1",
+    "matplotlib": "3.11.2"
+  },
+  "require_reuse_depths": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ]
+}

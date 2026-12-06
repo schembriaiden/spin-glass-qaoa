@@ -1,0 +1,107 @@
+{
+  "start_utc": "2026-12-06T13:40:48.174323+00:00",
+  "workers_per_study": 3,
+  "shards": {
+    "budget-1": {
+      "seeds": [
+        0,
+        3,
+        6,
+        9,
+        12,
+        15,
+        18
+      ],
+      "depths": [
+        3
+      ],
+      "return_code": 0,
+      "elapsed_seconds": 1032.0619034400006
+    },
+    "budget-2": {
+      "seeds": [
+        1,
+        4,
+        7,
+        10,
+        13,
+        16,
+        19
+      ],
+      "depths": [
+        3
+      ],
+      "return_code": 0,
+      "elapsed_seconds": 1074.064526708
+    },
+    "budget-3": {
+      "seeds": [
+        2,
+        5,
+        8,
+        11,
+        14,
+        17
+      ],
+      "depths": [
+        3
+      ],
+      "return_code": 0,
+      "elapsed_seconds": 1052.063412429001
+    },
+    "higher-depth-1": {
+      "seeds": [
+        0,
+        3,
+        6,
+        9,
+        12,
+        15,
+        18
+      ],
+      "depths": [
+        4,
+        5
+      ],
+      "return_code": 0,
+      "elapsed_seconds": 1016.0609639550003
+    },
+    "higher-depth-2": {
+      "seeds": [
+        1,
+        4,
+        7,
+        10,
+        13,
+        16,
+        19
+      ],
+      "depths": [
+        4,
+        5
+      ],
+      "return_code": 0,
+      "elapsed_seconds": 1006.0601811310007
+    },
+    "higher-depth-3": {
+      "seeds": [
+        2,
+        5,
+        8,
+        11,
+        14,
+        17
+      ],
+      "depths": [
+        4,
+        5
+      ],
+      "return_code": 0,
+      "elapsed_seconds": 1042.062624514001
+    }
+  },
+  "budget_assembly_seconds": 3.216753733000587,
+  "higher-depth_assembly_seconds": 4.515329691999796,
+  "end_utc": "2026-12-06T13:58:49.971641+00:00",
+  "elapsed_seconds": 1081.7973327300006
+}

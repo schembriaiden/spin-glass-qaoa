@@ -27,7 +27,7 @@ def _line(ax, x, rows, method, *, band=True, marker=None):
         ax.fill_between(x, low, high, color=COLOURS[method], alpha=0.16)
 
 
-def _depth_plot(summary, depths, methods):
+def _depth_plot(summary, depths, methods, *, include_uniform=True):
     figure = Figure(figsize=(6.3, 4), layout="constrained")
     ax = figure.subplots()
     for method in methods:
@@ -37,17 +37,21 @@ def _depth_plot(summary, depths, methods):
             if r["metric"] == "best_expected_energy" and r["optimiser"] == METHODS[method]
         ]
         _line(ax, depths, rows, method, marker="o")
-    ax.set(xlabel="QAOA depth $p$", ylabel="Mean best expected energy / $J$", xticks=depths)
+    ticks = depths
+    if include_uniform and max(depths) > 3:
+        ax.scatter(0, 0, color="0.25", marker="D", label="Uniform reference")
+        ticks = [0, *depths]
+    ax.set(xlabel="QAOA depth $p$", ylabel="Mean best expected energy / $J$", xticks=ticks)
     ax.legend(frameon=False)
     ax.grid(axis="y", alpha=0.22)
     return figure
 
 
 def _panels(depths, *, width=4):
-    figure = Figure(
-        figsize=(width * min(len(depths), 2), 3.4 * ((len(depths) + 1) // 2)), layout="constrained"
-    )
-    axes = figure.subplots((len(depths) + 1) // 2, min(len(depths), 2), squeeze=False).ravel()
+    columns = min(len(depths), 3)
+    rows = (len(depths) + columns - 1) // columns
+    figure = Figure(figsize=(width * columns, 3.4 * rows), layout="constrained")
+    axes = figure.subplots(rows, columns, squeeze=False).ravel()
     for ax in axes[len(depths) :]:
         ax.set_visible(False)
     return figure, axes[: len(depths)]
@@ -115,7 +119,7 @@ def _initialisation_plot(cases, optim, starts, depths, methods, representative):
         left.plot(
             [r["start"] for r in rows],
             [r["best_expected_energy"] for r in rows],
-            "o-",
+            "o",
             color=COLOURS[method],
             label=METHODS[method],
         )

@@ -12,7 +12,7 @@ import numpy as np
 
 from .backends import IdealSimulator
 from .experiment import software_versions
-from .investigation import case_name, read_json, write_json
+from .investigation import load_investigation, write_json
 from .ising import IsingModel, indices_to_spins
 from .optimizers import METHODS
 from .qaoa import QAOACircuit
@@ -336,38 +336,12 @@ def analyse_investigation(
         raise ValueError("use a positive repetition count and non-negative measurement seed")
     if not np.isfinite(energy_per_spin_threshold):
         raise ValueError("energy threshold must be finite")
-    manifest = read_json(investigation / "manifest.json")
-    if manifest.get("schema") != 1 or manifest.get("model") != "SK":
-        raise ValueError("the directory must contain a supported SK investigation manifest")
-    seeds, depths, methods = [manifest[key] for key in ("instance_seeds", "depths", "methods")]
-    depths = sorted(depths)
+    manifest, seeds, depths, methods, instances, records = load_investigation(investigation)
     representative = (
         min(seeds) if representative_seed is None else representative_seed,
         representative_depth,
         representative_method,
     )
-    instances = {
-        row["seed"]: IsingModel.from_dict(row)
-        for row in read_json(investigation / "instances.json")
-    }
-    records = {}
-    for seed in seeds:
-        for depth in depths:
-            for method in methods:
-                key = (seed, depth, method)
-                path = investigation / "runs" / case_name(*key)
-                if not path.is_file():
-                    raise ValueError(
-                        f"finish the matched investigation before analysis; missing {path.name}"
-                    )
-                record = read_json(path)
-                if (
-                    record["instance"] != instances[seed].to_dict()
-                    or record["depth"] != depth
-                    or record["optimiser"] != METHODS[method]
-                ):
-                    raise ValueError(f"saved case does not match the manifest: {path.name}")
-                records[key] = record
     if representative not in records:
         raise ValueError("representative seed, depth and optimiser must occur in the study")
 

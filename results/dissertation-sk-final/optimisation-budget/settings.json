@@ -1,0 +1,15 @@
+{
+  "original": "/home/aiden/repos/physics_course/Dissertation/code/results/dissertation-sk-full-study",
+  "extended": "/home/aiden/repos/physics_course/Dissertation/code/results/sk-budget-full",
+  "budgets": [
+    100,
+    200,
+    300,
+    500,
+    1000
+  ],
+  "original_cap": 300,
+  "extended_cap": 1000,
+  "prefix_tolerance": 1e-10,
+  "bootstrap_unit": "SK instance"
+}

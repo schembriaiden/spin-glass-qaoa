@@ -1,0 +1,39 @@
+{
+  "budget_cases": 60,
+  "depth_cases": 300,
+  "budget_source_counts": {
+    "sk-budget-pilot": 6,
+    "budget-3": 18,
+    "budget-1": 18,
+    "budget-2": 18
+  },
+  "depth_source_counts": {
+    "dissertation-sk-full-study": 180,
+    "sk-higher-depth-pilot": 12,
+    "higher-depth-3": 36,
+    "higher-depth-1": 36,
+    "higher-depth-2": 36
+  },
+  "budget_calls_by_optimiser": {
+    "cobyla": 72919,
+    "nelder-mead": 72675,
+    "powell": 63882
+  },
+  "depth_calls_by_optimiser": {
+    "cobyla": 98939,
+    "nelder-mead": 104942,
+    "powell": 104766
+  },
+  "measurement_trials": {
+    "prior_analysis": 108000,
+    "archive": 21600,
+    "new": 108000
+  },
+  "checks": [
+    "shared initial points",
+    "objective budgets",
+    "unchanged source records",
+    "frozen references",
+    "counts and hit totals"
+  ]
+}
