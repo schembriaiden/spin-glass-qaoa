@@ -19,7 +19,12 @@ from .plotting import save_figure
 from .qaoa import QAOACircuit
 
 
-def analyse_depths(investigation: Path, output: Path, *, timing_repetitions: int) -> int:
+def analyse_depths(
+    investigation: Path,
+    output: Path,
+    *,
+    timing_repetitions: int,
+) -> int:
     if timing_repetitions < 1:
         raise ValueError("use at least one timing repetition")
     started = perf_counter()

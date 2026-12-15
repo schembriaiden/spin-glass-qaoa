@@ -1,0 +1,12 @@
+{
+  "investigation": "results/sk-depths-1-10",
+  "timing_repetitions": 5,
+  "timing_protocol": "warm evaluation, then sequential timing at the shared first start",
+  "cost_interval": "bootstrap of mean per-instance median times in milliseconds",
+  "representative": [
+    0,
+    10,
+    "cobyla"
+  ],
+  "analysis_seconds": 40.75743744500005
+}

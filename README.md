@@ -14,43 +14,50 @@ Use `nix run path:. -- run --interactive` for prompts with defaults. Each run sa
 
 ## Dissertation results
 
-The study compares COBYLA, Nelder–Mead and Powell on the same 20 seeded, 12-spin Hamiltonians, using four shared starting points for each instance and depth.
+Start with the [illustrated summary](summary.md). The study compares COBYLA, Nelder–Mead and Powell on the same 20 seeded, 12-spin Hamiltonians. Each optimiser receives the same four starting points for each instance and depth.
 
-| Study | Design | Results |
-| --- | --- | --- |
-| Circuit depth | Depths 1–5, up to 300 objective evaluations per start | [Figures and tables](results/dissertation-sk-final/fixed-budget/) · [Raw runs](results/sk-higher-depth-full/) |
-| Optimisation budget | Depth 3, up to 1,000 evaluations per start | [Figures and tables](results/dissertation-sk-final/optimisation-budget/) · [Raw runs](results/sk-budget-full/) |
-| Measurement shots | Uniform-state baseline and optimised circuits at depths 1–5, from 1 to 4,096 shots | [Figures, tables and new trials](results/dissertation-sk-final/sampling/) |
+| Saved data | Contents |
+| --- | --- |
+| [sk-depths-1-10](results/sk-depths-1-10/) | 600 cases at depths 1–10, up to 300 objective evaluations per start |
+| [sk-budget-full](results/sk-budget-full/) | 60 cases at depth 3, up to 1,000 evaluations per start |
+| [analysis](results/analysis/) | Figures, tables, timings, energy distributions and measurement trials |
 
-Start with the [final report](results/dissertation-sk-final/RESULTS.md) and [principal tables](results/dissertation-sk-final/PRINCIPAL_TABLES.md). The [original depth 1–3 runs](results/dissertation-sk-full-study/), [original measurement records](results/dissertation-sk-full-study-analysis/) and [earlier low-shot trials](results/sk-low-energy-analysis/) provide the archived inputs. Each frozen energy reference comes from the lowest energy recorded for that instance in the original trials.
+Each raw study has a manifest, the 20 Hamiltonians in `instances.json` and one JSON checkpoint per instance, depth and optimiser in `runs/`. The checkpoints contain all four starts. Historical `reused_from` paths identify where a run originated. The analyses read the local checkpoints directly.
 
-## Final analysis for the dissertation
+### Figures and tables
 
-Regenerate the figures and tables from the saved runs. These commands write to fresh directories under `reproduced/`. For a comparable CPU timing measurement, run the first command while the machine is otherwise idle.
+- [Fixed budget](results/analysis/fixed-budget/) covers expected energy, convergence, initial angles and CPU cost at depths 1–10.
+- [Ground states](results/analysis/ground-states/) gives the normalised residual energy, ground-state probability and minimum-energy bitstrings for each instance.
+- [Optimisation budget](results/analysis/optimisation-budget/) compares the depth-3 histories at 100, 200, 300, 500 and 1,000 evaluations per start.
+- [Sampling](results/analysis/sampling/) compares the uniform state and the 600 optimised states at nine shot counts. The [original measurements](results/analysis/sampling/original/) determine the frozen references and include a [representative bitstring plot](results/analysis/sampling/original/07_bitstring_probabilities.pdf).
+
+## Reproduce the analyses
+
+These commands read the saved checkpoints and write to fresh directories under `reproduced/`. Run the depth analysis on an otherwise idle machine for comparable CPU timings.
 
 ```sh
 env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 RAYON_NUM_THREADS=1 \
-  nix run path:. -- analyse-depth results/sk-higher-depth-full \
-  --output-dir reproduced/fixed-budget
+  nix run path:. -- analyse-depth results/sk-depths-1-10 --output-dir reproduced/fixed-budget
 
-nix run path:. -- analyse-budgets results/dissertation-sk-full-study results/sk-budget-full \
+nix run path:. -- analyse-budgets results/sk-depths-1-10 results/sk-budget-full \
   --output-dir reproduced/optimisation-budget
 
-nix run path:. -- analyse-low-energy \
-  results/dissertation-sk-full-study results/dissertation-sk-full-study-analysis \
-  --extended-study results/sk-higher-depth-full --output-dir reproduced/sampling
+nix run path:. -- analyse-low-energy results/sk-depths-1-10 results/analysis/sampling/original \
+  --reuse-sampling results/analysis/sampling --output-dir reproduced/sampling
+
+nix develop path:. --command env PYTHONPATH=src python -m spin_glass_qaoa.ground_states \
+  --output-dir reproduced/ground-states
 ```
 
-The sampling command reuses the original high-shot trials, regenerates the earlier low-shot trials from their seeds, and samples the saved depth-4 and depth-5 circuits. Add `--reuse-sampling results/sk-low-energy-analysis` to reuse the earlier low-shot trials when the recorded source path and settings match.
+The sampling command reconstructs the distributions and reuses the saved trial summaries. Omit `--reuse-sampling` to regenerate the 486,000 subsequent trials from their seeds. Both modes retain the 21,600 original trials at depths 1–3. The ground-state command reads all 620 saved distributions, including 20 uniform states. Add `--sampling reproduced/sampling` to analyse newly reproduced distributions.
 
 ## Run new investigations
 
-`investigate` saves each completed instance–depth–optimiser case as a checkpoint. To reproduce the two dissertation configurations from the original 20 instances, run the following in Bash or Zsh.
+The following commands repeat the full angle searches from scratch. To reproduce the figures alone, use the analysis commands above.
 
 ```sh
-nix run path:. -- investigate --spins 12 --depths 1 2 3 4 5 --instance-seeds {0..19} \
-  --seed 42 --starts 4 --max-evaluations 300 --reuse results/dissertation-sk-full-study \
-  --require-reuse-depths 1 2 3 --output-dir reproduced/depth-runs
+nix run path:. -- investigate --spins 12 --depths {1..10} --instance-seeds {0..19} \
+  --seed 42 --starts 4 --max-evaluations 300 --output-dir reproduced/depth-runs
 
 nix run path:. -- investigate --spins 12 --depths 3 --instance-seeds {0..19} \
   --seed 42 --starts 4 --max-evaluations 1000 --output-dir reproduced/budget-runs
@@ -84,8 +91,9 @@ Use `nix run path:. -- COMMAND --help` for positional inputs and options accepte
 | `--measurement-seed N` | `run`, `analyse`, `analyse-low-energy` | 44 for `analyse-low-energy` and 43 elsewhere. |
 | `--representative-seed N`, `--representative-depth P`, `--representative-optimiser NAME` | `analyse` | Example circuit for figures. Defaults to the smallest instance seed, depth 2 and COBYLA. |
 | `--energy-per-spin-threshold VALUE` | `analyse`, `analyse-low-energy`, `layerwise` | Supplementary energy cutoff. Default −0.5 $J$ per spin. |
-| `--extended-study PATH`, `--reuse-sampling PATH` | `analyse-low-energy` | Include matched higher depths or reuse an earlier low-shot analysis. |
+| `--reuse-sampling PATH` | `analyse-low-energy` | Reuse compatible measurements from a saved sampling analysis. |
 | `--budgets N ...` | `analyse-budgets` | Evaluation counts to summarise. Defaults to 100, 200, 300, 500 and 1,000. |
+| `--instances FILE`, `--sampling PATH` | `ground_states` module | Override the saved Hamiltonians and sampling directory. |
 | `--timing-repetitions N` | `analyse-depth` | Sequential objective timings per instance and depth after one warm-up. Default 5. |
 | `--history` | `run` | Include angles and timings for every objective evaluation. Energies are always retained. |
 | `--diagram FILE`, `--graph FILE` | `run` | Export a bound circuit (TXT, PDF, PNG) or coupling matrix (PDF, PNG). Repeat a flag for multiple formats. |

@@ -5,3 +5,5 @@ __pycache__/
 /.venv/
 /dist/
 /archived-results/
+/results/**/.lock
+/reproduced/

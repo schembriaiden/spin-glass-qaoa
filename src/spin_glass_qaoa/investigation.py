@@ -3,6 +3,7 @@
 import json
 from dataclasses import asdict, replace
 from fcntl import LOCK_EX, LOCK_NB, flock
+from itertools import product
 from pathlib import Path
 from statistics import median
 from time import perf_counter
@@ -35,41 +36,34 @@ def case_name(seed: int, depth: int, method: str) -> str:
 
 
 def load_investigation(root: Path):
-    """Read the complete matched case grid and check its saved Hamiltonians."""
+    """Read the complete case grid and validate each saved optimisation."""
     manifest = read_json(root / "manifest.json")
     if manifest.get("schema") != 1 or manifest.get("model") != "SK":
         raise ValueError("the directory must contain a supported SK investigation manifest")
-    seeds, depths, methods = [manifest[key] for key in ("instance_seeds", "depths", "methods")]
-    depths = sorted(depths)
-    instances = {
-        row["seed"]: IsingModel.from_dict(row) for row in read_json(root / "instances.json")
-    }
+    seeds, methods = manifest["instance_seeds"], manifest["methods"]
+    rows = read_json(root / "instances.json")
+    instances = {row["seed"]: IsingModel.from_dict(row) for row in rows}
+    depths = sorted(manifest["depths"])
+    settings = OptimiserSettings(**manifest["optimiser_settings"])
     records = {}
-    for seed in seeds:
-        for depth in depths:
-            for method in methods:
-                key = (seed, depth, method)
-                path = root / "runs" / case_name(*key)
-                if not path.is_file():
-                    raise ValueError(
-                        f"finish the matched investigation before analysis; missing {path.name}"
-                    )
-                record = read_json(path)
-                if (
-                    record["instance"] != instances[seed].to_dict()
-                    or record["depth"] != depth
-                    or record["optimiser"] != METHODS[method]
-                ):
-                    raise ValueError(f"saved case does not match the manifest: {path.name}")
-                records[key] = record
+    for seed, depth, method in product(seeds, depths, methods):
+        key = (seed, depth, method)
+        path = root / "runs" / case_name(*key)
+        if not path.is_file():
+            raise ValueError(
+                f"finish the matched investigation before analysis; missing {path.name}"
+            )
+        record = read_json(path)
+        if not _compatible(record, instances[seed], depth, replace(settings, method=method)):
+            raise ValueError(f"invalid checkpoint for {key}: {path}")
+        records[key] = record
     return manifest, seeds, depths, methods, instances, records
 
 
-def _compatible(record: dict, simulator: IdealSimulator, settings: OptimiserSettings) -> bool:
-    ansatz = simulator.ansatz
+def _compatible(record: dict, model: IsingModel, depth: int, settings: OptimiserSettings) -> bool:
     if (
-        record.get("instance") != ansatz.model.to_dict()
-        or record.get("depth") != ansatz.depth
+        record.get("instance") != model.to_dict()
+        or record.get("depth") != depth
         or record.get("backend") != "qiskit.quantum_info.Statevector (CPU)"
         or record.get("initialisation") != "random"
         or record.get("optimiser_settings") != _jsonable(asdict(settings))
@@ -80,7 +74,7 @@ def _compatible(record: dict, simulator: IdealSimulator, settings: OptimiserSett
     starts = record.get("starts", [])
     if len(starts) != settings.starts:
         return False
-    expected = random_starts(settings, ansatz.depth, settings.starts)
+    expected = random_starts(settings, depth, settings.starts)
     for start, (seed, parameters) in zip(starts, expected, strict=True):
         history = start.get("history", [])
         if (
@@ -113,12 +107,13 @@ def _archive_candidates(root: Path, seed: int, depth: int, method: str):
                 yield path
 
 
-def _find_archive(archives, simulator: IdealSimulator, settings: OptimiserSettings) -> dict | None:
-    model, depth = simulator.ansatz.model, simulator.ansatz.depth
+def _find_archive(
+    archives, model: IsingModel, depth: int, settings: OptimiserSettings
+) -> dict | None:
     for archive in archives:
         for candidate in _archive_candidates(archive, model.seed, depth, settings.method):
             saved = read_json(candidate)
-            if _compatible(saved, simulator, settings):
+            if _compatible(saved, model, depth, settings):
                 return saved | {"reused_from": str(candidate.resolve())}
     return None
 
@@ -166,9 +161,11 @@ def run_investigation(
         # Check the whole required archive before running an unrelated depth.
         for model in models:
             for depth in sorted(set(require_reuse_depths)):
-                simulator = IdealSimulator(QAOACircuit(model, depth))
                 for method in METHODS:
-                    if _find_archive(archives, simulator, replace(settings, method=method)) is None:
+                    if (
+                        _find_archive(archives, model, depth, replace(settings, method=method))
+                        is None
+                    ):
                         raise ValueError(
                             f"required compatible archive missing: {case_name(model.seed, depth, method)}"
                         )
@@ -194,26 +191,28 @@ def run_investigation(
         completed = 0
         for model in models:
             for depth in depths:
-                simulator = IdealSimulator(QAOACircuit(model, depth))
+                simulator = None
                 for method in METHODS:
                     method_settings = replace(settings, method=method)
                     filename = case_name(model.seed, depth, method)
                     path = output / "runs" / filename
                     if path.exists():
-                        if not _compatible(read_json(path), simulator, method_settings):
+                        if not _compatible(read_json(path), model, depth, method_settings):
                             raise ValueError(f"incompatible or incomplete checkpoint: {path}")
                         completed += 1
                         continue
 
-                    record = _find_archive(archives, simulator, method_settings)
+                    record = _find_archive(archives, model, depth, method_settings)
 
                     if record is None:
                         if depth in require_reuse_depths:
                             raise ValueError(f"required compatible archive missing: {filename}")
                         if archives:
                             print(f"No compatible archive record for {filename}", flush=True)
+                        if simulator is None:
+                            simulator = IdealSimulator(QAOACircuit(model, depth))
                         record = optimise_circuit(simulator, method_settings)
-                        if not _compatible(_jsonable(record), simulator, method_settings):
+                        if not _compatible(_jsonable(record), model, depth, method_settings):
                             failed = output / f"failed-{filename}"
                             write_json(failed, record)
                             raise ValueError(

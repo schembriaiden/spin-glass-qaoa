@@ -21,7 +21,7 @@ from spin_glass_qaoa.qaoa import QAOACircuit
 from spin_glass_qaoa.sampling import sample_trials
 
 
-@pytest.mark.parametrize("depth", [1, 4, 5])
+@pytest.mark.parametrize("depth", [1, 4, 5, 10])
 def test_sk_statevector_normalisation_energy_and_identity_layer(depth):
     model = sherrington_kirkpatrick(4, seed=11)
     uniform = IdealSimulator(QAOACircuit(model, 0))
@@ -187,6 +187,7 @@ def test_investigation_resume_reuse_and_analysis(tmp_path, monkeypatch):
         pytest.fail("a completed case was simulated again")
 
     monkeypatch.setattr(investigation, "optimise_circuit", unexpected)
+    monkeypatch.setattr(investigation, "IdealSimulator", unexpected)
     commands = [*_settings(copy), "--reuse", str(original), "--require-reuse-depths", "1", "2", "3"]
     assert main(commands) == 0
     assert main([*commands, "--resume"]) == 0
@@ -292,3 +293,80 @@ def test_investigation_resume_reuse_and_analysis(tmp_path, monkeypatch):
     assert (reused / "empirical_references.json").read_bytes() == (
         extension / "empirical_references.json"
     ).read_bytes()
+
+
+def test_load_matched_depths_without_building_circuits(tmp_path, monkeypatch):
+    folder = tmp_path / "study"
+    args = _settings(folder)
+    args[args.index("--depths") + 1 : args.index("--instance-seeds")] = ["1", "10"]
+    assert main(args) == 0
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("reading checkpoints should not construct circuits")
+
+    monkeypatch.setattr(investigation, "QAOACircuit", unexpected)
+    manifest, seeds, depths, methods, _, cases = investigation.load_investigation(folder)
+    assert depths == manifest["depths"] == [1, 10]
+    assert set(cases) == {(s, p, m) for s in seeds for p in depths for m in methods}
+    path = folder / "runs" / "seed-0-p10-cobyla.json"
+    record = json.loads(path.read_text())
+    record["starts"][0]["history"].pop()
+    path.write_text(json.dumps(record))
+    with pytest.raises(ValueError, match=path.name):
+        investigation.load_investigation(folder)
+
+
+def test_sampling_reuses_original_depth_subset(tmp_path, monkeypatch):
+    base, study = tmp_path / "original", tmp_path / "study"
+    assert main(_settings(base)) == 0
+    args = _settings(study)
+    args[args.index("--instance-seeds") : args.index("--instance-seeds")] = ["4", "5"]
+    assert main([*args, "--reuse", str(base), "--require-reuse-depths", "1", "2", "3"]) == 0
+    analysis = tmp_path / "analysis"
+    monkeypatch.setattr(low_energy, "_figures", lambda *args: None)
+    from spin_glass_qaoa import investigation_figures
+
+    monkeypatch.setattr(
+        investigation_figures, "save_investigation_figures", lambda *args, **kwargs: None
+    )
+    options = ["--shots", "5", "--repetitions", "2"]
+    assert main(["analyse", str(base), "--output-dir", str(analysis), *options]) == 0
+    prior, combined = tmp_path / "prior", tmp_path / "combined"
+    command = ["analyse-low-energy", str(base), str(analysis), *options]
+    assert main([*command, "--output-dir", str(prior)]) == 0
+    metadata = prior / "settings.json"
+    archived = json.loads(metadata.read_text())
+    archived["investigation"] = "/another/checkout/base"
+    metadata.write_text(json.dumps(archived))
+    assert (
+        main(
+            [
+                "analyse-low-energy",
+                str(study),
+                str(analysis),
+                *options,
+                "--output-dir",
+                str(combined),
+                "--reuse-sampling",
+                str(prior),
+            ]
+        )
+        == 0
+    )
+    with (combined / "shots_by_state.csv").open() as stream:
+        groups = list(csv.DictReader(stream))
+    assert len(groups) == 2 * (1 + 5 * 3)
+    assert {int(r["depth"]) for r in groups if r["source"] == "new"} == {4, 5}
+    for depth in (4, 5):
+        with gzip.open(combined / f"trials-p{depth}.jsonl.gz", "rt") as stream:
+            trials = [json.loads(line) for line in stream]
+        assert len(trials) == 2 * 3 * 2
+        assert all(r["depth"] == depth for r in trials)
+
+    assert (combined / "empirical_references.json").read_bytes() == (
+        prior / "empirical_references.json"
+    ).read_bytes()
+    manifest, _, _, _, _, records = investigation.load_investigation(study)
+    for mismatch in ({"depths": [2, 3, 4]}, {"instance_seeds": [1, 2]}):
+        with pytest.raises(ValueError, match="match the source"):
+            low_energy._load_original_measurements(analysis, manifest | mismatch, records)

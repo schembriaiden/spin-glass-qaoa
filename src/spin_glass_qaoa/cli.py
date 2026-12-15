@@ -339,13 +339,16 @@ def main(argv: list[str] | None = None) -> int:
         "analyse-low-energy", help="compare uniform and optimised low-energy sampling"
     )
     low_energy.add_argument("investigation", type=Path)
-    low_energy.add_argument("original_analysis", type=Path)
+    low_energy.add_argument(
+        "original_analysis",
+        type=Path,
+        help="original sampling trials and settings for the frozen reference",
+    )
     low_energy.add_argument("--output-dir", type=Path, required=True)
     low_energy.add_argument("--shots", type=int, nargs="+")
     low_energy.add_argument("--repetitions", type=int, default=100)
     low_energy.add_argument("--measurement-seed", type=int, default=44)
     low_energy.add_argument("--energy-per-spin-threshold", type=float, default=-0.5)
-    low_energy.add_argument("--extended-study", type=Path, help="include matched higher depths")
     low_energy.add_argument("--reuse-sampling", type=Path, help="reuse compatible low-shot trials")
 
     budgets = commands.add_parser("analyse-budgets", help="compare longer runs with saved prefixes")
@@ -400,7 +403,9 @@ def main(argv: list[str] | None = None) -> int:
             from .depth_results import analyse_depths
 
             return analyse_depths(
-                args.investigation, args.output_dir, timing_repetitions=args.timing_repetitions
+                args.investigation,
+                args.output_dir,
+                timing_repetitions=args.timing_repetitions,
             )
         if args.command == "analyse-low-energy":
             from .low_energy import DEFAULT_SHOTS, analyse_low_energy
@@ -413,7 +418,6 @@ def main(argv: list[str] | None = None) -> int:
                 repetitions=args.repetitions,
                 measurement_seed=args.measurement_seed,
                 threshold_per_spin=args.energy_per_spin_threshold,
-                extended=args.extended_study,
                 prior_sampling=args.reuse_sampling,
             )
         if args.command == "benchmark":

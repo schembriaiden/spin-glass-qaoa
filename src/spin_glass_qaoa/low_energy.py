@@ -4,6 +4,7 @@ import csv
 import gzip
 import json
 import math
+from contextlib import ExitStack
 from hashlib import file_digest
 from itertools import pairwise
 from pathlib import Path
@@ -50,7 +51,13 @@ def expected_minimum(levels, cdf, shots: int) -> float:
 
 def _load_original_measurements(original: Path, manifest: dict, records: dict):
     settings = read_json(original / "analysis_settings.json")
-    if settings["simulation"] != manifest:
+    # The frozen references can come from a subset of the study's depths.
+    original_run = settings["simulation"]
+    archived_depths = set(original_run["depths"])
+    if not archived_depths <= set(manifest["depths"]) or any(
+        original_run.get(field) != manifest.get(field)
+        for field in (original_run.keys() | manifest.keys()) - {"depths", "require_reuse_depths"}
+    ):
         raise ValueError("the original sampling archive must match the source investigation")
     by_state, references = {}, {}
     archive = original / "sampling_trials.csv"
@@ -88,7 +95,9 @@ def _load_original_measurements(original: Path, manifest: dict, records: dict):
                     "bitstrings": row["best_bitstrings"],
                 }
     expected = {
-        (seed, depth, METHODS[method]): case for (seed, depth, method), case in records.items()
+        (seed, depth, METHODS[method]): case
+        for (seed, depth, method), case in records.items()
+        if depth in archived_depths
     }
     if by_state.keys() != expected.keys():
         raise ValueError("the archived sampling states do not match the saved cases")
@@ -110,8 +119,8 @@ def _load_original_measurements(original: Path, manifest: dict, records: dict):
 
 
 def _read_prior_sampling(prior: Path, settings: dict, references: dict):
+    # Match the experimental inputs even when the archive has moved to another checkout.
     keys = (
-        "investigation",
         "original_sampling_sha256",
         "repetitions_for_new_trials",
         "measurement_seed",
@@ -120,12 +129,9 @@ def _read_prior_sampling(prior: Path, settings: dict, references: dict):
         "energy_tolerance",
     )
     saved_settings = read_json(prior / "settings.json")
-    if (
-        saved_settings["extended_study"] is not None
-        or any(saved_settings[key] != settings[key] for key in keys)
-        or read_json(prior / "empirical_references.json")
-        != {str(k): v for k, v in references.items()}
-    ):
+    if any(saved_settings[key] != settings[key] for key in keys) or read_json(
+        prior / "empirical_references.json"
+    ) != {str(k): v for k, v in references.items()}:
         raise ValueError(
             "prior samples must use the original states, settings and frozen references"
         )
@@ -166,7 +172,6 @@ def analyse_low_energy(
     repetitions: int,
     measurement_seed: int,
     threshold_per_spin: float,
-    extended: Path | None = None,
     prior_sampling: Path | None = None,
 ) -> int:
     if not shots or min(shots) < 1 or len(shots) != len(set(shots)):
@@ -179,31 +184,8 @@ def analyse_low_energy(
     archived, references, digest, original_settings = _load_original_measurements(
         original, manifest, records
     )
-    if extended is not None:
-        extra, extra_seeds, extra_depths, extra_methods, extra_models, extra_records = (
-            load_investigation(extended)
-        )
-        if (
-            not set(extra_seeds) <= set(seeds)
-            or not set(depths) <= set(extra_depths)
-            or methods != extra_methods
-            or extra["optimiser_settings"] != manifest["optimiser_settings"]
-            or extra["objective_protocol"] != manifest["objective_protocol"]
-            or any(models[seed] != extra_models[seed] for seed in extra_seeds)
-            or any(
-                {k: v for k, v in extra_records[key].items() if k != "reused_from"}
-                != {k: v for k, v in record.items() if k != "reused_from"}
-                for key, record in records.items()
-                if key[0] in extra_seeds
-            )
-        ):
-            raise ValueError(
-                "higher depths must match the original settings and archived baseline cases"
-            )
-        seeds, depths, records = extra_seeds, extra_depths, extra_records
     settings = {
         "investigation": str(investigation.resolve()),
-        "extended_study": str(extended.resolve()) if extended is not None else None,
         "prior_sampling": str(prior_sampling.resolve()) if prior_sampling is not None else None,
         "original_sampling": str((original / "sampling_trials.csv").resolve()),
         "original_sampling_sha256": digest,
@@ -229,8 +211,9 @@ def analyse_low_energy(
     ]
     labels = [(0, "Uniform")] + [(depth, METHODS[m]) for depth in depths for m in methods]
     cdf_curves = {label: [] for label in labels}
+    trial_files = {}
     with (
-        gzip.open(output / "trials.jsonl.gz", "wt", encoding="utf-8") as trial_file,
+        ExitStack() as trial_streams,
         gzip.open(
             output / "energy_distributions.csv.gz", "wt", newline="", encoding="utf-8"
         ) as distribution_file,
@@ -328,16 +311,27 @@ def analyse_low_energy(
                             "counts": list(zip(indices, counts, strict=True)),
                         }
                     )
-                    trial_file.write(json.dumps(record) + "\n")
+                    # Keep each new archive small enough to publish alongside the figures.
+                    filename = f"trials-p{depth}.jsonl.gz"
+                    if filename not in trial_files:
+                        trial_files[filename] = trial_streams.enter_context(
+                            gzip.open(output / filename, "wt", encoding="utf-8")
+                        )
+                    trial_files[filename].write(json.dumps(record) + "\n")
                     new_trials.setdefault(row["shots"], []).append(row)
                 for count in sorted(shots):
                     if count in previous:
                         row = previous[count]
-                        if not math.isclose(
-                            row["analytical_hit_rate"],
-                            hit_probability(q, count),
-                            rel_tol=0,
-                            abs_tol=ENERGY_ATOL,
+                        predictions = {
+                            "analytical_hit_rate": hit_probability(q, count),
+                            "exact_mean_sample_minimum": expected_minimum(levels, cdf, count),
+                            "predicted_sampled_mean_se": float(
+                                np.sqrt(weights @ (energies - exact) ** 2 / count)
+                            ),
+                        }
+                        if any(
+                            not math.isclose(row[field], value, rel_tol=0, abs_tol=ENERGY_ATOL)
+                            for field, value in predictions.items()
                         ):
                             raise ValueError(
                                 f"the prior measurement distribution differs for {key}"
@@ -547,9 +541,9 @@ def _figures(output, summary, depths, methods, shots, grid, cdf_curves):
             "predicted_sampled_mean_se",
         ),
     ):
-        columns = min(3, len(depths))
+        columns = 2 if len(depths) == 10 else min(3, len(depths))
         rows = (len(depths) + columns - 1) // columns
-        figure = Figure(figsize=(3.6 * columns, 3.1 * rows + 0.6), layout="constrained")
+        figure = Figure(figsize=(4.2 * columns, 2.7 * rows + 0.8), layout="constrained")
         axes = figure.subplots(rows, columns, sharex=True, sharey=True, squeeze=False).ravel()
         for ax in axes[len(depths) :]:
             ax.set_visible(False)
@@ -595,8 +589,18 @@ def _figures(output, summary, depths, methods, shots, grid, cdf_curves):
             if comparison == "predicted_sampled_mean_se":
                 ax.set_yscale("log")
         figure.supylabel(ylabel)
-        figure.supxlabel("Measurement shots")
-        axes[0].legend(frameon=False, fontsize="small")
+        for ax in axes[len(depths) - columns : len(depths)]:
+            ax.tick_params(labelbottom=True)
+            ax.set_xlabel("Measurement shots")
+        handles, labels = axes[0].get_legend_handles_labels()
+        figure.legend(
+            handles,
+            labels,
+            loc="outside lower center",
+            ncols=len(labels),
+            frameon=False,
+            fontsize="small",
+        )
         note = {
             "empirical_hit_rate": " · Open markers show recorded trials",
             "predicted_sampled_mean_se": " · Dashed lines show the exact variance prediction",
@@ -605,7 +609,18 @@ def _figures(output, summary, depths, methods, shots, grid, cdf_curves):
         for extension in ("pdf", "png"):
             save_figure(figure, output / f"{name}.{extension}")
 
-    figure = Figure(figsize=(3.6 * len(methods), 5.4), layout="constrained")
+    groups = [depths[i : i + 5] for i in range(0, len(depths), 5)]
+    figure = Figure(figsize=(3.6 * len(methods), 5.4 * len(groups)), layout="constrained")
+    panels = figure.subfigures(len(groups), 1, squeeze=False).ravel()
+    for panel, group in zip(panels, groups, strict=True):
+        if len(groups) > 1:
+            panel.suptitle(f"Depths {group[0]}\N{EN DASH}{group[-1]}", fontsize=12, weight="bold")
+        _energy_panel(panel, group, methods, grid, cdf_curves)
+    for extension in ("pdf", "png"):
+        save_figure(figure, output / f"E_energy_cdf.{extension}")
+
+
+def _energy_panel(figure, depths, methods, grid, cdf_curves):
     density_axes, cdf_axes = figure.subplots(
         2, len(methods), sharex=True, sharey="row", squeeze=False
     )
@@ -632,5 +647,3 @@ def _figures(output, summary, depths, methods, shots, grid, cdf_curves):
         ax.yaxis.set_major_formatter(PercentFormatter(1))
     handles, labels = density_axes[0].get_legend_handles_labels()
     figure.legend(handles, labels, loc="outside lower center", ncols=len(labels), frameon=False)
-    for extension in ("pdf", "png"):
-        save_figure(figure, output / f"E_energy_cdf.{extension}")
